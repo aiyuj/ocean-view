@@ -11,7 +11,7 @@ export const CITIES = [
   { id: 'yangyang', name: '양양', kw: '양양 오션뷰' },
   { id: 'yeosu', name: '여수', kw: '여수 오션뷰' },
   { id: 'jeju', name: '제주', kw: '제주 오션뷰' },
-  { id: 'pohang', name: '포항', kw: '포항 오션뷰' },
+  { id: 'donghae', name: '동해', kw: '동해 오션뷰' },
   { id: 'geoje', name: '거제', kw: '거제 오션뷰' },
 ];
 // 이름에 바다가 보인다는 단서가 있는 숙소만 (검색어만으로는 섞여 들어옴)
