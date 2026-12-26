@@ -1,3 +1,3 @@
 User-agent: *
 Allow: /
-Sitemap: https://ocean-view.vercel.app/sitemap.xml
+Sitemap: https://ocean-view-kr.vercel.app/sitemap.xml

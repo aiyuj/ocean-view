@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { livePresets, roomsFor, cheapestByCity, fmtDate, fmtReviews } from '../rooms';
 import type { RoomsData } from '../types';
-import { parseStays, pickRooms, datePresets } from '../../scripts/collect/stays.mjs';
+import { parseStays, pickRooms, datePresets, cleanName } from '../../scripts/collect/stays.mjs';
 
 const room = (priceKRW: number, extra = {}) => ({ name: 'h', rating: 4.5, reviews: 100, priceKRW, freeCancel: true, image: null, url: 'https://accommodation.myrealtrip.com/union/products/1', ...extra });
 const d: RoomsData = { collectedAt: '2026-12-20', presets: [{ id: 'xmas', label: '12/25', checkIn: '2026-12-25', checkOut: '2026-12-26' }, { id: 'old', label: 'x', checkIn: '2026-12-01', checkOut: '2026-12-02' }], cities: [{ id: 'seoul', name: '서울' }, { id: 'busan', name: '부산' }], rooms: { 'xmas:seoul': { picked: [room(100000)], scanned: 3 } } };
@@ -35,3 +35,6 @@ describe('수집기', () => {
     expect((p as { id: string; checkOut: string }[]).find((x) => x.id === 'sunrise')?.checkOut).toBe('2027-01-02');
   });
 });
+
+import { describe as d2, it as it2, expect as ex2 } from 'vitest';
+d2('이름 정리', () => { it2('판매 장식 제거', () => { ex2(cleanName('★최저가보장★그랩디 오션 송도')).toBe('그랩디 오션 송도'); ex2(cleanName('오션뷰 오뜨 호텔')).toBe('오션뷰 오뜨 호텔'); }); });

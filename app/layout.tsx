@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Analytics } from '@vercel/analytics/next';
 import './globals.css';
 
-const SITE = 'https://ocean-view.vercel.app';
+const SITE = 'https://ocean-view-kr.vercel.app';
 // 이름 일치: 이 title ↔ 앱인토스 콘솔 한글명 "오션뷰 숙소 최저가"
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),

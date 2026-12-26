@@ -5,18 +5,18 @@ import { writeFileSync, mkdirSync, existsSync, readFileSync } from 'node:fs';
 const MCP_URL = 'https://mcp-servers.myrealtrip.com/mcp';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const CITIES = [
-  { id: 'busan', name: '부산', kw: '부산 오션뷰' },
-  { id: 'gangneung', name: '강릉', kw: '강릉 오션뷰' },
-  { id: 'sokcho', name: '속초', kw: '속초 오션뷰' },
-  { id: 'yangyang', name: '양양', kw: '양양 오션뷰' },
-  { id: 'yeosu', name: '여수', kw: '여수 오션뷰' },
-  { id: 'jeju', name: '제주', kw: '제주 오션뷰' },
-  { id: 'donghae', name: '동해', kw: '동해 오션뷰' },
-  { id: 'geoje', name: '거제', kw: '거제 오션뷰' },
+  { id: 'busan', name: '부산', kws: ['부산 오션뷰', '부산 호텔', '부산 펜션'] },
+  { id: 'gangneung', name: '강릉', kws: ['강릉 오션뷰', '강릉 호텔', '강릉 펜션'] },
+  { id: 'sokcho', name: '속초', kws: ['속초 오션뷰', '속초 호텔', '속초 펜션'] },
+  { id: 'yangyang', name: '양양', kws: ['양양 오션뷰', '양양 호텔', '양양 펜션'] },
+  { id: 'yeosu', name: '여수', kws: ['여수 오션뷰', '여수 호텔', '여수 펜션'] },
+  { id: 'jeju', name: '제주', kws: ['제주 오션뷰', '제주 호텔', '제주 펜션'] },
+  { id: 'donghae', name: '동해', kws: ['동해 오션뷰', '동해 호텔', '동해 펜션'] },
+  { id: 'geoje', name: '거제', kws: ['거제 오션뷰', '거제 호텔', '거제 펜션'] },
 ];
 // 이름에 바다가 보인다는 단서가 있는 숙소만 (검색어만으로는 섞여 들어옴)
 export const VIEW_WORDS = /(오션\s?뷰|ocean\s?view|씨\s?뷰|sea\s?view|바다|해변|비치|beach|해안|오션)/i;
-export const PAGES = 3;
+export const PAGES = 2;
 export const MIN_RATING = 4.0;
 export const MIN_REVIEWS = 5; // 오션뷰 펜션은 리뷰가 적어 문턱을 낮춤
 
@@ -60,10 +60,13 @@ export function parseStays(result) {
   return out;
 }
 
+// ★최저가보장★ 같은 판매 장식은 뗀다
+export const cleanName = (n) => n.replace(/[★☆▶◀【】\[\]]+[^★☆▶◀【】\[\]]*[★☆▶◀】\]]+/g, ' ').replace(/\s+/g, ' ').trim();
+
 export function pickRooms(rows, n = 8) {
   const seen = new Set();
   return rows.filter((r) => VIEW_WORDS.test(r.name) && (r.rating ?? 0) >= MIN_RATING && r.reviews >= MIN_REVIEWS && r.priceKRW > 0)
-    .sort((a, b) => a.priceKRW - b.priceKRW).filter((r) => (seen.has(r.url) ? false : (seen.add(r.url), true))).slice(0, n);
+    .sort((a, b) => a.priceKRW - b.priceKRW).filter((r) => (seen.has(r.url) ? false : (seen.add(r.url), true))).slice(0, n).map((r) => ({ ...r, name: cleanName(r.name) }));
 }
 
 // 날짜 프리셋: 이번 주말·연말(12/31)·1/1 해돋이·다음 주말. 지난 날짜는 뺀다.
@@ -87,11 +90,11 @@ export async function collect({ cities = CITIES, presets = datePresets(), pages 
   const rooms = {};
   for (const d of presets) for (const c of cities) {
     const rows = [];
-    for (let page = 1; page <= pages; page++) {
+    for (const kw of c.kws ?? [c.kw]) for (let page = 1; page <= pages; page++) {
       try {
-        const r = await callTool('searchStays', { keyword: c.kw, checkIn: d.checkIn, checkOut: d.checkOut, adultCount: 2, isDomestic: true, size: 40, page });
+        const r = await callTool('searchStays', { keyword: kw, checkIn: d.checkIn, checkOut: d.checkOut, adultCount: 2, isDomestic: true, size: 40, page });
         const parsed = parseStays(r); rows.push(...parsed); if (parsed.length === 0) break;
-      } catch (e) { console.error(`${c.id} ${d.id} p${page}: ${e.message}`); break; }
+      } catch (e) { console.error(`${c.id} ${d.id} ${kw} p${page}: ${e.message}`); break; }
     }
     rooms[`${d.id}:${c.id}`] = { picked: pickRooms(rows), scanned: rows.length };
     console.error(`${d.id} ${c.id}: scanned ${rows.length}, picked ${rooms[`${d.id}:${c.id}`].picked.length}`);
