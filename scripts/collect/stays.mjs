@@ -16,7 +16,7 @@ export const CITIES = [
 ];
 // 이름에 바다가 보인다는 단서가 있는 숙소만 (검색어만으로는 섞여 들어옴)
 export const VIEW_WORDS = /(오션\s?뷰|ocean\s?view|씨\s?뷰|sea\s?view|바다|해변|비치|beach|해안|오션)/i;
-export const PAGES = 2;
+export const PAGES = 3;
 export const MIN_RATING = 4.0;
 export const MIN_REVIEWS = 5; // 오션뷰 펜션은 리뷰가 적어 문턱을 낮춤
 
