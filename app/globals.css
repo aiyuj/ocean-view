@@ -91,6 +91,6 @@ html, body {
 .row-list > * + * { border-top: 1px solid var(--line); }
 
 
-/* 빈방 최저가: 차가운 중립 톤, 악센트 파랑 하나(가격) */
+/* 호텔 최저가: 차가운 중립 톤, 악센트 파랑 하나(가격) */
 :root { --bg: #f6f7fb; --ink: #1a202c; --sub: #6f7684; --line: #e6e9f0; --accent: #1f6feb; --accent-ink: #fff; --sky: #1a202c; }
 .card { background: var(--paper, #fff); border-radius: 18px; }

@@ -1,14 +1,14 @@
 import type { Metadata, Viewport } from 'next';
 import { Analytics } from '@vercel/analytics/next';
 import './globals.css';
+import { APP_NAME, AREAS_TEXT, REGION, SITE } from '@/lib/site';
 
-const SITE = 'https://ocean-view-indol.vercel.app';
-// 이름 일치: 이 title ↔ 앱인토스 콘솔 한글명 "오션뷰 숙소 최저가"
+// 이름 일치: 이 title(APP_NAME) ↔ 앱인토스 콘솔 한글명
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
-  title: { default: '오션뷰 숙소 최저가', template: '%s | 오션뷰 숙소 최저가' },
-  description: '바다 보이는 방만 모았어요. 부산·강릉·속초·여수·제주·포항·거제·양양, 이번 주말·1/1 해돋이·연말에 지금 예약 가능한 오션뷰 숙소를 싼 순으로.',
-  openGraph: { title: '오션뷰 숙소 최저가', description: '바다 보이는 방만, 지금 예약 가능한 것 싼 순', type: 'website', locale: 'ko_KR', siteName: '오션뷰 숙소 최저가', url: '/', images: [{ url: '/brand/thumbnail.png', width: 1932, height: 828 }] },
+  title: { default: APP_NAME, template: `%s | ${APP_NAME}` },
+  description: `지금 예약 가능한 ${REGION} 호텔을 싼 순으로. ${AREAS_TEXT}, 이번 주말·다음 주말 1박 2인 최저가와 오션뷰 호텔만 따로 보기.`,
+  openGraph: { title: APP_NAME, description: `지금 예약 가능한 ${REGION} 호텔, 싼 순으로`, type: 'website', locale: 'ko_KR', siteName: APP_NAME, url: '/', images: [{ url: '/brand/thumbnail.png', width: 1932, height: 828 }] },
   alternates: { canonical: '/' },
   robots: { index: true, follow: true },
 };

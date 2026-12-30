@@ -13,4 +13,4 @@ jobs:
       - run: node scripts/collect/stays.mjs
       - run: |
           git config user.name "dksdb40"; git config user.email "dksdb40@gmail.com"
-          git add data/rooms.json && (git diff --cached --quiet || git commit -m "오션뷰 숙소 자동 갱신 $(TZ=Asia/Seoul date +%F) [skip ci]") && git push
+          git add data/rooms.json data/stay-region.json && (git diff --cached --quiet || git commit -m "제주 호텔 자동 갱신 $(TZ=Asia/Seoul date +%F) [skip ci]") && git push

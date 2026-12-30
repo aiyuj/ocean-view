@@ -1,24 +1,27 @@
-// 빈방 최저가 수집기 — 마이리얼트립 공개 MCP searchStays(국내). 키 없음, 호출 간격 4초, 429면 대기.
+// 제주 호텔 최저가 수집기 — 마이리얼트립 공개 MCP searchStays(국내). 키 없음, 호출 간격 4초, 429면 대기.
 // 도시 × 날짜마다 1~3페이지를 긁어 가격순으로 정렬해 저장한다. 결과는 "지금 예약 가능한 방"만 온다.
 import { writeFileSync, mkdirSync, existsSync, readFileSync } from 'node:fs';
 
 const MCP_URL = 'https://mcp-servers.myrealtrip.com/mcp';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// 제주 호텔 최저가: 제주 안 지역별로 호텔·리조트만. 첫 칩 'all'은 따로 부르지 않고 지역 결과를 합쳐 고른다.
 export const CITIES = [
-  { id: 'busan', name: '부산', kws: ['부산 오션뷰', '부산 호텔', '부산 펜션'] },
-  { id: 'gangneung', name: '강릉', kws: ['강릉 오션뷰', '강릉 호텔', '강릉 펜션'] },
-  { id: 'sokcho', name: '속초', kws: ['속초 오션뷰', '속초 호텔', '속초 펜션'] },
-  { id: 'yangyang', name: '양양', kws: ['양양 오션뷰', '양양 호텔', '양양 펜션'] },
-  { id: 'yeosu', name: '여수', kws: ['여수 오션뷰', '여수 호텔', '여수 펜션'] },
-  { id: 'jeju', name: '제주', kws: ['제주 오션뷰', '제주 호텔', '제주 펜션'] },
-  { id: 'donghae', name: '동해', kws: ['동해 오션뷰', '동해 호텔', '동해 펜션'] },
-  { id: 'geoje', name: '거제', kws: ['거제 오션뷰', '거제 호텔', '거제 펜션'] },
+  { id: 'all', name: '제주 전체' },
+  { id: 'jeju-city', name: '제주시', kws: ['제주시 호텔', '제주공항 호텔'] },
+  { id: 'seogwipo', name: '서귀포', kws: ['서귀포 호텔'] },
+  { id: 'jungmun', name: '중문', kws: ['중문 호텔'] },
+  { id: 'aewol', name: '애월·협재', kws: ['애월 호텔', '협재 호텔'] },
+  { id: 'hamdeok', name: '함덕·성산', kws: ['함덕 호텔', '성산 호텔'] },
 ];
-// 이름에 바다가 보인다는 단서가 있는 숙소만 (검색어만으로는 섞여 들어옴)
+export const STAY_TYPES = ['HOTELS', 'RESORTS'];
+// 검색어 매칭이 느슨해 다른 지역(군산·용인·양양 등)이 섞인다 → 상세의 region.city로 확인
+export const REGION_CITY = /제주|서귀포/;
+const REGION_CACHE = 'data/stay-region.json'; // gid → 이 지역 맞음(true)/아님(false), 매일 재사용
+// 이름에 바다가 보인다는 단서 → 오션뷰 칩(선택 필터)용 표시
 export const VIEW_WORDS = /(오션\s?뷰|ocean\s?view|씨\s?뷰|sea\s?view|바다|해변|비치|beach|해안|오션)/i;
 export const PAGES = 3;
 export const MIN_RATING = 4.0;
-export const MIN_REVIEWS = 5; // 오션뷰 펜션은 리뷰가 적어 문턱을 낮춤
+export const MIN_REVIEWS = 20;
 
 let last = 0;
 async function callTool(name, args) {
@@ -26,7 +29,7 @@ async function callTool(name, args) {
     const wait = last + 4000 - Date.now(); if (wait > 0) await sleep(wait); last = Date.now();
     const res = await fetch(MCP_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
       body: JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method: 'tools/call', params: { name, arguments: args } }), signal: AbortSignal.timeout(60000) });
-    if (res.status === 429 && attempt < 3) { await sleep(20000 * (attempt + 1)); continue; }
+    if ((res.status === 429 || res.status >= 500) && attempt < 3) { await sleep(20000 * (attempt + 1)); continue; }
     if (!res.ok) throw new Error(`MCP ${name} HTTP ${res.status}`);
     const json = await res.json();
     const text = json.result?.content?.[0]?.text; if (!text) throw new Error(`MCP ${name}: empty`);
@@ -63,10 +66,37 @@ export function parseStays(result) {
 // ★최저가보장★ 같은 판매 장식은 뗀다
 export const cleanName = (n) => n.replace(/[★☆▶◀【】\[\]]+[^★☆▶◀【】\[\]]*[★☆▶◀】\]]+/g, ' ').replace(/\s+/g, ' ').trim();
 
+// 싼 순 n개 + 오션뷰 싼 순 n개(겹치면 하나)를 가격순으로. 화면은 기본 앞 n개, 오션뷰 칩이면 oceanView만.
 export function pickRooms(rows, n = 8) {
   const seen = new Set();
-  return rows.filter((r) => VIEW_WORDS.test(r.name) && (r.rating ?? 0) >= MIN_RATING && r.reviews >= MIN_REVIEWS && r.priceKRW > 0)
-    .sort((a, b) => a.priceKRW - b.priceKRW).filter((r) => (seen.has(r.url) ? false : (seen.add(r.url), true))).slice(0, n).map((r) => ({ ...r, name: cleanName(r.name) }));
+  const ok = rows.filter((r) => (r.rating ?? 0) >= MIN_RATING && r.reviews >= MIN_REVIEWS && r.priceKRW > 0)
+    .sort((a, b) => a.priceKRW - b.priceKRW).filter((r) => (seen.has(r.url) ? false : (seen.add(r.url), true)))
+    .map((r) => ({ ...r, name: cleanName(r.name), oceanView: VIEW_WORDS.test(r.name) }));
+  const keep = new Set([...ok.slice(0, n), ...ok.filter((r) => r.oceanView).slice(0, n)]);
+  return ok.filter((r) => keep.has(r));
+}
+
+// 한 날짜의 지역별 결과 → 셀 맵. 'all'은 모든 지역 결과를 합쳐 다시 고른다.
+export function cellsFor(presetId, rowsByArea) {
+  const out = {}; const all = [];
+  for (const [id, rows] of Object.entries(rowsByArea)) { out[`${presetId}:${id}`] = { picked: pickRooms(rows), scanned: rows.length }; all.push(...rows); }
+  out[`${presetId}:all`] = { picked: pickRooms(all), scanned: all.length };
+  return out;
+}
+
+const gidOf = (url) => url.split('/').pop();
+// 싼 순으로 고른 뒤 지역 미확인 숙소만 상세 조회 → 다른 지역이면 빼고 다시 고른다. 조회 실패(null)는 빼지 않는다.
+export async function pickVerified(rows, cache, lookup, n = 8) {
+  for (;;) {
+    const picked = pickRooms(rows.filter((r) => cache.get(gidOf(r.url)) !== false), n);
+    const unknown = picked.filter((r) => !cache.has(gidOf(r.url)));
+    if (!unknown.length) return picked;
+    for (const r of unknown) {
+      const city = await lookup(gidOf(r.url));
+      cache.set(gidOf(r.url), city == null ? null : REGION_CITY.test(city));
+      if (city != null && !REGION_CITY.test(city)) console.error(`  지역 아님: ${r.name} (${city})`);
+    }
+  }
 }
 
 // 날짜 프리셋: 이번 주말·연말(12/31)·1/1 해돋이·다음 주말. 지난 날짜는 뺀다.
@@ -88,23 +118,33 @@ export function datePresets(now = new Date()) {
 
 export async function collect({ cities = CITIES, presets = datePresets(), pages = PAGES } = {}) {
   const rooms = {};
-  for (const d of presets) for (const c of cities) {
-    const rows = [];
-    for (const kw of c.kws ?? [c.kw]) for (let page = 1; page <= pages; page++) {
-      try {
-        const r = await callTool('searchStays', { keyword: kw, checkIn: d.checkIn, checkOut: d.checkOut, adultCount: 2, isDomestic: true, size: 40, page });
-        const parsed = parseStays(r); rows.push(...parsed); if (parsed.length === 0) break;
-      } catch (e) { console.error(`${c.id} ${d.id} ${kw} p${page}: ${e.message}`); break; }
+  const cache = new Map(existsSync(REGION_CACHE) ? Object.entries(JSON.parse(readFileSync(REGION_CACHE, 'utf8'))) : []);
+  for (const d of presets) {
+    const byArea = {};
+    for (const c of cities) {
+      if (!c.kws) continue;
+      const rows = (byArea[c.id] = []);
+      for (const kw of c.kws) for (let page = 1; page <= pages; page++) {
+        try {
+          const r = await callTool('searchStays', { keyword: kw, checkIn: d.checkIn, checkOut: d.checkOut, adultCount: 2, isDomestic: true, size: 40, page, stayTypes: STAY_TYPES });
+          const parsed = parseStays(r); rows.push(...parsed); if (parsed.length === 0) break;
+        } catch (e) { console.error(`${c.id} ${d.id} ${kw} p${page}: ${e.message}`); break; }
+      }
     }
-    rooms[`${d.id}:${c.id}`] = { picked: pickRooms(rows), scanned: rows.length };
-    console.error(`${d.id} ${c.id}: scanned ${rows.length}, picked ${rooms[`${d.id}:${c.id}`].picked.length}`);
+    const lookup = async (gid) => { try { return (await callTool('getStayDetail', { gid: Number(gid), checkIn: d.checkIn, checkOut: d.checkOut })).property?.region?.city ?? null; } catch { return null; } };
+    for (const rows of [...Object.values(byArea), Object.values(byArea).flat()]) await pickVerified(rows, cache, lookup);
+    const ok = Object.fromEntries(Object.entries(byArea).map(([id, rows]) => [id, rows.filter((r) => cache.get(gidOf(r.url)) !== false)]));
+    const cells = cellsFor(d.id, ok); Object.assign(rooms, cells);
+    for (const [k, v] of Object.entries(cells)) console.error(`${k}: scanned ${v.scanned}, picked ${v.picked.length}`);
   }
+  mkdirSync('data', { recursive: true });
+  writeFileSync(REGION_CACHE, JSON.stringify(Object.fromEntries([...cache].filter(([, v]) => typeof v === 'boolean'))));
   return { collectedAt: new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10), presets, cities: cities.map(({ id, name }) => ({ id, name })), rooms };
 }
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {
   const smoke = process.argv.includes('--smoke');
-  const data = await collect(smoke ? { cities: CITIES.slice(0, 2), presets: datePresets().slice(0, 1), pages: 2 } : {});
+  const data = await collect(smoke ? { cities: CITIES.slice(0, 3), presets: datePresets().slice(0, 1), pages: 2 } : {});
   mkdirSync('data', { recursive: true });
   const out = smoke ? 'data/rooms.smoke.json' : 'data/rooms.json';
   writeFileSync(out, JSON.stringify(data, null, 1));

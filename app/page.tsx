@@ -3,6 +3,7 @@ import type { RoomsData } from '@/lib/types';
 import { Home } from '@/components/Home';
 import { ScreenView } from '@/components/ScreenView';
 import { cheapestByCity, fmtDate, won } from '@/lib/rooms';
+import { REGION } from '@/lib/site';
 
 const data = raw as unknown as RoomsData;
 
@@ -16,7 +17,7 @@ export default function Page() {
       {/* 검색엔진용 정적 요약 (화면엔 작게) */}
       {first && (
         <section className="mt-8">
-          <h2 className="text-[13px] font-bold text-[color:var(--sub)]">{fmtDate(first.checkIn)} 도시별 오션뷰 숙소 최저가</h2>
+          <h2 className="text-[13px] font-bold text-[color:var(--sub)]">{fmtDate(first.checkIn)} {REGION} 지역별 호텔 최저가</h2>
           <ul className="mt-1 text-[12px] text-[color:var(--sub)]">
             {summary.map(({ city, room }) => <li key={city.id}>{city.name}: {room ? `${won(room.priceKRW)} (${room.name})` : '-'}</li>)}
           </ul>

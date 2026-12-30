@@ -3,14 +3,18 @@
 // 웹 배포·앱인토스 번들을 다시 올리지 않아도 가격이 최신으로 유지된다. 실패하면 번들 데이터 그대로.
 import { useEffect, useState } from 'react';
 import type { RoomsData } from './types';
+import { REPO } from './site';
 
-export const LIVE_ROOMS_URL = 'https://raw.githubusercontent.com/aiyuj/ocean-view/main/data/rooms.json';
+export const LIVE_ROOMS_URL = `https://raw.githubusercontent.com/${REPO}/main/data/rooms.json`;
 let cached: RoomsData | null | undefined;
 let inflight: Promise<RoomsData | null> | null = null;
 
 export function pickNewer(bundled: RoomsData, live: unknown): RoomsData | null {
   const d = live as Partial<RoomsData> | null;
   if (!d || typeof d.collectedAt !== 'string' || !d.rooms || !Array.isArray(d.presets) || !Array.isArray(d.cities)) return null;
+  // 지역 구성이 번들과 다르면(이름 바꾸기 전 수집본 등) 쓰지 않는다
+  const ids = (c: { id: string }[]) => c.map((x) => x.id).join(',');
+  if (ids(d.cities) !== ids(bundled.cities)) return null;
   return d.collectedAt > bundled.collectedAt ? (d as RoomsData) : null;
 }
 
