@@ -85,6 +85,7 @@ export function cellsFor(presetId, rowsByArea) {
 }
 
 const gidOf = (url) => url.split('/').pop();
+const saveCache = (cache) => { mkdirSync('data', { recursive: true }); writeFileSync(REGION_CACHE, JSON.stringify(Object.fromEntries([...cache].filter(([, v]) => typeof v === 'boolean')))); };
 // 싼 순으로 고른 뒤 지역 미확인 숙소만 상세 조회 → 다른 지역이면 빼고 다시 고른다. 조회 실패(null)는 빼지 않는다.
 export async function pickVerified(rows, cache, lookup, n = 8) {
   for (;;) {
@@ -135,10 +136,9 @@ export async function collect({ cities = CITIES, presets = datePresets(), pages 
     for (const rows of [...Object.values(byArea), Object.values(byArea).flat()]) await pickVerified(rows, cache, lookup);
     const ok = Object.fromEntries(Object.entries(byArea).map(([id, rows]) => [id, rows.filter((r) => cache.get(gidOf(r.url)) !== false)]));
     const cells = cellsFor(d.id, ok); Object.assign(rooms, cells);
+    saveCache(cache); // 중간에 끊겨도 지역 확인 결과는 남긴다
     for (const [k, v] of Object.entries(cells)) console.error(`${k}: scanned ${v.scanned}, picked ${v.picked.length}`);
   }
-  mkdirSync('data', { recursive: true });
-  writeFileSync(REGION_CACHE, JSON.stringify(Object.fromEntries([...cache].filter(([, v]) => typeof v === 'boolean'))));
   return { collectedAt: new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10), presets, cities: cities.map(({ id, name }) => ({ id, name })), rooms };
 }
 
