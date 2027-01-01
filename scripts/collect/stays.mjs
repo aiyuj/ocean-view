@@ -139,7 +139,8 @@ export async function collect({ cities = CITIES, presets = datePresets(), pages 
     saveCache(cache); // 중간에 끊겨도 지역 확인 결과는 남긴다
     for (const [k, v] of Object.entries(cells)) console.error(`${k}: scanned ${v.scanned}, picked ${v.picked.length}`);
   }
-  return { collectedAt: new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10), presets, cities: cities.map(({ id, name }) => ({ id, name })), rooms };
+  // collectedAt: KST "YYYY-MM-DD HH:MM" — 3시간마다 갱신, 화면(liveRooms)은 문자열 비교로 최신 판별
+  return { collectedAt: new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 16).replace('T', ' '), presets, cities: cities.map(({ id, name }) => ({ id, name })), rooms };
 }
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {
