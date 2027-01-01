@@ -42,9 +42,32 @@ describe('수집기', () => {
   });
   it('날짜 프리셋: 지난 날짜 제외, 주말은 다음 토요일', () => {
     const p = datePresets(new Date('2026-12-26T03:00:00Z')); // KST 12/26(토)
-    expect((p as { id: string; checkIn: string; checkOut: string }[]).map((x) => x.id)).toEqual(['weekend', 'nye', 'sunrise', 'weekend2']);
+    expect((p as { id: string; checkIn: string; checkOut: string }[]).map((x) => x.id)).toEqual(['nye', 'sunrise', 'weekend', 'weekend2', 'seollal']); // 설 2/6은 42일 뒤
     expect((p as { id: string; checkIn: string }[]).find((x) => x.id === "weekend")?.checkIn).toBe('2027-01-02');
     expect((p as { id: string; checkOut: string }[]).find((x) => x.id === 'sunrise')?.checkOut).toBe('2027-01-02');
+  });
+  it('날짜 프리셋: 새해가 되면 1년 뒤 연말·해돋이는 빼고, 60일 안 연휴(설)를 넣는다', () => {
+    const p = datePresets(new Date('2027-01-01T01:00:00Z')) as { id: string; label: string; checkIn: string; checkOut: string }[]; // KST 1/1(금) 10시
+    expect(p.every((x) => x.checkIn < '2027-03-02')).toBe(true);
+    expect(p.map((x) => x.checkIn)).not.toContain('2027-12-31');
+    expect(p.map((x) => x.checkIn)).not.toContain('2028-01-01');
+    expect(p.map((x) => x.id)).not.toContain('sunrise'); // 1/1 당일 해돋이는 이미 지남
+    expect(p.find((x) => x.id === 'weekend')?.checkIn).toBe('2027-01-02');
+    expect(p.find((x) => x.id === 'weekend2')?.checkIn).toBe('2027-01-09');
+    expect(p.find((x) => x.id === 'seollal')).toMatchObject({ label: '설 연휴 2/6', checkIn: '2027-02-06', checkOut: '2027-02-07' });
+    expect(p.map((x) => x.checkIn)).toEqual([...p.map((x) => x.checkIn)].sort());
+    expect(new Set(p.map((x) => x.checkIn)).size).toBe(p.length);
+  });
+  it('날짜 프리셋: 연말·해돋이는 체크인 45일 안일 때만', () => {
+    const ids = (iso: string) => (datePresets(new Date(iso)) as { id: string }[]).map((x) => x.id);
+    expect(ids('2027-11-10T03:00:00Z')).not.toContain('nye'); // 51일 전
+    expect(ids('2027-11-20T03:00:00Z')).toContain('nye'); // 41일 전
+    expect(ids('2027-11-20T03:00:00Z')).toContain('sunrise');
+  });
+  it('날짜 프리셋: 같은 날 체크인은 하나만(연휴 이름 우선), 60일 넘는 연휴는 뺀다', () => {
+    const p = datePresets(new Date('2027-01-30T03:00:00Z')) as { id: string; checkIn: string }[]; // KST 1/30(토) → 다음 주말 2/6 = 설
+    expect(p.filter((x) => x.checkIn === '2027-02-06').map((x) => x.id)).toEqual(['seollal']);
+    expect((datePresets(new Date('2026-12-01T03:00:00Z')) as { id: string }[]).map((x) => x.id)).not.toContain('seollal'); // 67일 전
   });
 });
 
